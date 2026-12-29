@@ -54,7 +54,7 @@ const need=(a,o=new Set)=>{if(!done.has(a)&&!o.has(a)){deps.get(a).forEach(b=>ne
 for(let k=Math.min(5,2+((lv-1)/4|0));k>0;k--){const c=list.filter(a=>!done.has(a)).map(a=>[a,need(a)]).filter(e=>e[1].size>1&&e[1].size<=list.length*.45).sort((p,q)=>q[1].size-p[1].size);
 if(!c.length)break;const[a,set]=c[r()*Math.min(3,c.length)|0];for(const b of set){done.add(b);plan.push(b.id)}a.due=plan.length+slack}
 list.plan=plan;return list}
-const make=(mode,n,seed,lv)=>{const list=mode==='snake'||mode==='bombsnake'?genSnake(n,seed):generate(n,seed);return isBomb(mode)?addBombs(list,n,lv,rng(seed+1)):list};
+const make=(mode,n,seed,lv)=>{const list=mode==='snake'||mode==='bombsnake'?genSnake(n,seed):generate(n,seed);return mode==='lock'?addLocks(list,n,lv,rng(seed+2)):isBomb(mode)?addBombs(list,n,lv,rng(seed+1)):list};
 // Reverse construction: pilih panah yang paling banyak mengunci panah lain yang masih bebas
 function generate(n,seed){const r=rng(seed),list=[],used=new Set,open=new Map;
 const ray=a=>{const o=[];for(let x=a.x+DIR[a.d][0],y=a.y+DIR[a.d][1];x>=0&&y>=0&&x<n&&y<n;x+=DIR[a.d][0],y+=DIR[a.d][1])o.push(x+y*n);return o};
@@ -67,13 +67,24 @@ cells(a).forEach(([x,y])=>{const c=x+y*n;used.add(c);open.forEach((cs,id)=>{if(c
 // Balik arah panah bebas jika jadi terkunci dan puzzle tetap bisa diselesaikan
 function harden(list,n){for(let p=0;p<3;p++)for(const a of list){if(!isFree(a,list,n))continue;const old={...a},[x,y]=cells(a)[a.l-1];
 for(const d of a.l>1?[(old.d+2)%4]:[0,1,2,3]){Object.assign(a,{x,y,d});if(!isFree(a,list,n)&&solve(list,n))break;Object.assign(a,old)}}return list}
-function solve(list,n){let rest=[...list],order=[];while(rest.length){const a=rest.find(a=>isFree(a,rest,n));if(!a)return null;order.push(a.id);rest=rest.filter(b=>b!==a)}return order}
+const locked=(a,list)=>!!a.lock&&list.some(b=>b.key===a.lock);
+const canGo=(a,list,n)=>!locked(a,list)&&isFree(a,list,n);
+// Kunci & Gembok: pasangan hanya dipakai jika puzzle tetap bisa diselesaikan
+function addLocks(list,n,lv,r){const want=Math.min(10,4+(lv-1>>1));let id=0;
+for(let t=0;t<300&&id<want;t++){const open=list.filter(a=>!a.lock&&isFree(a,list,n)),other=list.filter(a=>!a.key&&!isFree(a,list,n));if(!open.length||!other.length)break;
+const L=open[r()*open.length|0],K=other[r()*other.length|0];if(L===K)continue;L.lock=id+1;K.key=id+1;if(solve(list,n))id++;else{delete L.lock;delete K.key}}return list}
+function solve(list,n){const at=new Map,keys={};for(const a of list){for(const[x,y]of cells(a))at.set(x+y*n,a);if(a.key)keys[a.key]=a}
+const wait=new Map,next=new Map(list.map(a=>[a,[]]));
+for(const a of list){const need=new Set,[dx,dy]=DIR[a.d];for(let x=a.x+dx,y=a.y+dy;x>=0&&y>=0&&x<n&&y<n;x+=dx,y+=dy){const b=at.get(x+y*n);if(b&&b!==a)need.add(b)}
+if(a.lock&&keys[a.lock])need.add(keys[a.lock]);wait.set(a,need.size);need.forEach(b=>next.get(b).push(a))}
+const q=list.filter(a=>!wait.get(a));for(let i=0;i<q.length;i++)for(const a of next.get(q[i])){wait.set(a,wait.get(a)-1);if(!wait.get(a))q.push(a)}
+return q.length===list.length?q.map(a=>a.id):null}
 const DIFF=[[20,'Tutorial',5],[100,'Beginner',6],[300,'Easy',7],[700,'Normal',8],[1500,'Hard',9],[3000,'Expert',10],[1e9,'Master',11]];
 const diff=l=>DIFF.find(d=>l<=d[0]);
 //\E
 const THEMES=[['Pink Pastel','#ffe0f2','#d9b8ff','#fff','#e0429f','#7b2cbf','#4a1560',0],['Purple Galaxy','#2b1055','#6a2c91','#f1e8ff','#9d4edd','#4b1578','#2b1055',25],['Dark Neon','#08081a','#1b1040','#17172e','#d1009a','#00a6b5','#eaffff',150],['Ocean Blue','#d5f3ff','#7cc6f5','#fff','#1683d8','#0b4f8a','#08365c',190],['Forest Green','#e3f7dc','#94cf8c','#fbfff8','#2f9a50','#17602f','#14421f',90],['Candy','#fff1b8','#ffb3d1','#fff','#ff5c8a','#c2255c','#641c3a',320],['Rainbow','#ffd1d1','#c5d8ff','#fff','#8a4fff','#e0429f','#31155c',60],['Gold Luxury','#2a1f0a','#6b5014','#fff6d8','#b8860b','#6e4f00','#3d2c00',40],['Minimal White','#fff','#eef0f4','#fff','#4b5366','#252a36','#252a36',0]];
 const COL=['#35b83a','#1f8fe8','#9a3fe0','#f28a18'];
-const KEY='kirana1',DEF={level:1,snake:1,bomb:1,bombsnake:1,coins:250,lives:5,lt:0,theme:0,sound:1,music:0,done:{},arrows:0,errors:0,daily:'',streak:0,save:null};
+const KEY='kirana1',DEF={level:1,snake:1,bomb:1,bombsnake:1,lock:1,coins:250,lives:5,lt:0,theme:0,sound:1,music:0,done:{},arrows:0,errors:0,daily:'',streak:0,save:null};
 let S;try{const o=JSON.parse(localStorage.getItem(KEY));S={...DEF,...o};for(const k of['level','coins','lives'])if(!Number.isFinite(S[k]))S[k]=DEF[k]}catch(e){S={...DEF}}
 if(S.v!==2){S.save=null;S.v=2}
 let G=null,timer=null,AC;const $=q=>document.querySelector(q),app=$('#app'),ov=$('#ov');
@@ -87,16 +98,16 @@ function modal(title,body,btns){ov.innerHTML=`<div class="card"><h2>${title}</h2
 function screen(html,acts){app.innerHTML=html;app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{beep(520,.05);acts[b.dataset.a](b.dataset.v)})}
 const btn=(a,t,v='')=>`<button data-a="${a}" data-v="${v}">${t}</button>`;
 function home(){clearInterval(timer);G=null;ov.style.display='none';regen();put();const n=Object.keys(S.done).length;
-screen(`<img class="logo" src="assets/icon-512.png" alt=""><h1>KIRANA<br>ARROW ESCAPE</h1><b>${greet()}</b><div class="card row"><b>❤️ ${S.lives}/5</b><b>🪙 ${S.coins}</b><b>Level ${S.level}</b></div><progress max="500" value="${n}"></progress><small>${n} level selesai • v${VER}</small>${btn('play','▶ Main')}${S.save?btn('cont','Lanjutkan'):''}<div class="grid">${btn('snake','🐍 Mode Ular (level '+S.snake+')')}${btn('bomb','💣 Mode Bom (level '+S.bomb+')')}${btn('bombsnake','💣 Bom Ular (level '+S.bombsnake+')')}${btn('daily','Tantangan harian')}${btn('modes','Mode game')}${btn('levels','Pilih level',0)}${btn('themes','Tema')}${btn('set','Pengaturan')}${btn('notes','📝 Catatan')}${btn('greet','💬 Sapaan')}${btn('sync','☁ Sinkron')}${btn('fb','✉ Kritik & saran')}${btn('info','Tentang')}</div>`,{play:()=>start('classic',S.level),cont:resume,snake:()=>start('snake',S.snake),bomb:()=>start('bomb',S.bomb),bombsnake:()=>start('bombsnake',S.bombsnake),daily:()=>start('daily',+day()),notes,greet:greetPage,sync,fb:feedback,modes,levels:v=>levels(+v),themes,set:settings,info:()=>modal('Kirana Arrow Escape','<p>Created by KIRANA CANTIK<br>Brain Training • Logic Puzzle • Arrow Escape<br>© 2026 KIRANA CANTIK<br>Versi ${VER}</p>',[['Tutup']])})}
+screen(`<img class="logo" src="assets/icon-512.png" alt=""><h1>KIRANA<br>ARROW ESCAPE</h1><b>${greet()}</b><div class="card row"><b>❤️ ${S.lives}/5</b><b>🪙 ${S.coins}</b><b>Level ${S.level}</b></div><progress max="500" value="${n}"></progress><small>${n} level selesai • v${VER}</small>${btn('play','▶ Main')}${S.save?btn('cont','Lanjutkan'):''}<div class="grid">${btn('snake','🐍 Mode Ular (level '+S.snake+')')}${btn('bomb','💣 Mode Bom (level '+S.bomb+')')}${btn('bombsnake','💣 Bom Ular (level '+S.bombsnake+')')}${btn('lock','🔐 Kunci & Gembok (level '+S.lock+')')}${btn('daily','Tantangan harian')}${btn('modes','Mode game')}${btn('levels','Pilih level',0)}${btn('themes','Tema')}${btn('set','Pengaturan')}${btn('notes','📝 Catatan')}${btn('greet','💬 Sapaan')}${btn('sync','☁ Sinkron')}${btn('fb','✉ Kritik & saran')}${btn('info','Tentang')}</div>`,{play:()=>start('classic',S.level),cont:resume,lock:()=>start('lock',S.lock),snake:()=>start('snake',S.snake),bomb:()=>start('bomb',S.bomb),bombsnake:()=>start('bombsnake',S.bombsnake),daily:()=>start('daily',+day()),notes,greet:greetPage,sync,fb:feedback,modes,levels:v=>levels(+v),themes,set:settings,info:()=>modal('Kirana Arrow Escape','<p>Created by KIRANA CANTIK<br>Brain Training • Logic Puzzle • Arrow Escape<br>© 2026 KIRANA CANTIK<br>Versi ${VER}</p>',[['Tutup']])})}
 const page=(t,h,a)=>screen(`<h2>${t}</h2>${h}${btn('home','Beranda')}`,{home,...a});
-function modes(){page('Mode game',btn('m','🐍 Ular, panah berbelok','snake')+btn('m','💣 Bom, batas langkah','bomb')+btn('m','💣 Bom Ular','bombsnake')+btn('m','Klasik, tanpa batas waktu','classic')+btn('m','Time attack, lawan waktu','time')+btn('m','Zen, tanpa nyawa','zen')+btn('m','Expert, papan sulit','expert'),{m:m=>start(m,m==='expert'?1501+(Math.random()*1500|0):m==='snake'?S.snake:isBomb(m)?S[m]:S.level)})}
+function modes(){page('Mode game',btn('m','🐍 Ular, panah berbelok','snake')+btn('m','💣 Bom, batas langkah','bomb')+btn('m','💣 Bom Ular','bombsnake')+btn('m','🔐 Kunci & Gembok','lock')+btn('m','Klasik, tanpa batas waktu','classic')+btn('m','Time attack, lawan waktu','time')+btn('m','Zen, tanpa nyawa','zen')+btn('m','Expert, papan sulit','expert'),{m:m=>start(m,m==='expert'?1501+(Math.random()*1500|0):m==='snake'?S.snake:isBomb(m)||m==='lock'?S[m]:S.level)})}
 function levels(p){let h='<div class="grid" style="grid-template-columns:repeat(5,1fr)">';for(let i=p*30+1;i<=p*30+30;i++)h+=i<=S.level?btn('go',i+(S.done[i]?'★'.repeat(S.done[i]):''),i):`<button disabled style="opacity:.4">${i}</button>`;
 page('Pilih level',h+'</div><div class="row">'+(p?btn('p','Sebelumnya',p-1):'')+(p*30+30<S.level?btn('p','Berikutnya',p+1):'')+'</div>',{go:v=>start('classic',+v),p:v=>levels(+v)})}
 function themes(){page('Tema','<div class="grid">'+THEMES.map((t,i)=>btn('t',(i===S.theme?'✓ ':'')+t[0],i)).join('')+'</div>',{t:v=>{S.theme=+v;put();theme();themes()}})}
 function settings(){const paint=()=>page('Pengaturan',btn('s',`Suara: ${S.sound?'nyala':'mati'}`,'sound')+btn('s',`Musik: ${S.music?'nyala':'mati'}`,'music')+btn('r','Hapus semua progres'),{s:k=>{S[k]=S[k]?0:1;put();paint()},r:()=>modal('Hapus progres?','<p>Level dan koin akan diulang dari awal.</p>',[['Batal'],['Hapus',()=>{S={...DEF,done:{}};put();theme();home()}]])});paint()}
 function start(mode,lv,saved){clearInterval(timer);regen();if(mode!=='zen'&&!isBomb(mode)&&S.lives<1)return noLife(()=>start(mode,lv,saved));
-const d=mode==='daily'?[0,'Harian',7]:diff(lv),n=mode==='snake'||mode==='bombsnake'?snakeSize(lv):mode==='bomb'?Math.min(10,5+((lv-1)/4|0)):d[2],list=saved?saved.list:make(mode,n,lv*7919,lv);
-G=saved||{mode,lv,list,total:list.length,hist:[],err:0,t:0,left:list.length*3};G.n=n;G.name={snake:'Mode Ular',bomb:'Mode Bom',bombsnake:'Bom Ular'}[mode]||d[1];G.busy=0;render();save();
+const d=mode==='daily'?[0,'Harian',7]:diff(lv),n=mode==='lock'?Math.min(14,10+((lv-1)/5|0)):mode==='snake'||mode==='bombsnake'?snakeSize(lv):mode==='bomb'?Math.min(10,5+((lv-1)/4|0)):d[2],list=saved?saved.list:make(mode,n,lv*7919,lv);
+G=saved||{mode,lv,list,total:list.length,hist:[],err:0,t:0,left:list.length*3};G.n=n;G.name={snake:'Mode Ular',bomb:'Mode Bom',bombsnake:'Bom Ular',lock:'Kunci & Gembok'}[mode]||d[1];G.busy=0;render();save();
 timer=setInterval(()=>{if(!G||ov.style.display==='grid'||document.hidden)return;G.t++;if(G.mode==='time'){if(--G.left<=0){clearInterval(timer);S.save=null;put();modal('Waktu habis','',[['Coba lagi',()=>start('time',G.lv)],['Beranda',home]])}else $('#info').textContent=info()}},1000)}
 const resume=()=>start(S.save.mode,S.save.lv,S.save);
 function save(){S.save=G;put()}
@@ -112,7 +123,10 @@ return`<g class="a" data-id="${a.id}" fill="none" stroke-linecap="round" stroke-
 function slither(a,g,n){const[dx,dy]=DIR[a.d],far=n+a.l,len=a.l-1,body=g.querySelector('.body'),head=g.querySelector('.head');
 body.setAttribute('d',body.getAttribute('d')+`L${a.x+.5+dx*far} ${a.y+.5+dy*far}`);body.style.strokeDasharray=`${len} 999`;let t0;
 const step=t=>{t0??=t;const k=Math.min(1,(t-t0)/550),m=k*k*far;body.style.strokeDashoffset=-m;head.style.transform=`translate(${dx*m}px,${dy*m}px)`;if(k<1)requestAnimationFrame(step);else g.remove()};requestAnimationFrame(step)}
-function badges(){G.list.forEach(a=>{if(!a.due)return;const left=a.due-G.hist.length;
+function badges(){G.list.forEach(a=>{const g=$(`[data-id="${a.id}"]`),end=cells(a)[a.l-1];
+const tag=(p,icon,num,col)=>g.insertAdjacentHTML('beforeend',`<g class="bm" stroke="none"><circle cx="${p[0]+.5}" cy="${p[1]+.5}" r=".4" fill="${col}" stroke="#fff" stroke-width=".07"/><text x="${p[0]+.5}" y="${p[1]+.64}" font-size=".38" font-weight="900" text-anchor="middle" fill="#fff">${icon}${num}</text></g>`);
+const hue=k=>`hsl(${k*67%360} 75% 30%)`;if(locked(a,G.list))tag([a.x,a.y],'🔒',a.lock,hue(a.lock));if(a.key)tag(end,'🔑',a.key,hue(a.key));
+if(!a.due)return;const left=a.due-G.hist.length;
 $(`[data-id="${a.id}"]`).insertAdjacentHTML('beforeend',`<g class="bm" stroke="none"><circle cx="${a.x+.5}" cy="${a.y+.5}" r=".34" fill="${left<3?'#d60032':'#1b1b2b'}" stroke="#fff" stroke-width=".06"/><text x="${a.x+.5}" y="${a.y+.66}" font-size=".46" font-weight="900" text-anchor="middle" fill="#fff">${left}</text></g>`)})}
 function fail(title){const g=G;g.busy=1;S.save=null;put();beep(90,.6);navigator.vibrate?.(300);modal(title,'<p>Buka jalan untuk bom yang angkanya paling kecil, dan jangan buang langkah.</p>',[['Coba lagi',()=>start(g.mode,g.lv)],['Beranda',home]])}
 function render(){const z=G.mode==='zen',B=isBomb(G.mode);screen(`<div class="row">${btn('pause','⏸')}<b style="flex:2">${G.mode==='daily'?'Tantangan harian':'Level '+G.lv}<br><small>${G.name}</small></b><b>${B?'❌ '+G.err+'/3':'❤️ '+(z?'∞':S.lives)}<br>🪙 ${S.coins}</b></div><div class="card"><b id="info">${info()}</b><progress max="${G.total}" value="${G.total-G.list.length}"></progress></div><div id="board"><svg viewBox="0 0 ${G.n} ${G.n}">${G.list.map(a=>a.p?snake(a):arrow(a)).join('')}</svg></div><div class="row tools">${B?btn('undo',G.undone?'Undo terpakai':'↶ Undo 1x<br>50'):btn('hint','💡 Hint<br>50')}${btn('undo','↶ Undo<br>50')}${btn('shuf','🔀 Acak<br>100')}${btn('life','❤️ Nyawa<br>100')}${btn('rev','👁 Solusi<br>100')}</div>`,{pause,hint:()=>{if(!G.busy&&pay(50))mark(solve(G.list,G.n)[0])},
@@ -120,26 +134,28 @@ undo:()=>{if(!G.busy&&G.hist.length&&!(B&&G.undone)&&pay(50)){if(B)G.undone=1;G.
 shuf:()=>{if(!G.busy&&pay(100)){G.list=make(G.mode,G.n,Date.now()|0);G.total=G.list.length;G.hist=[];save();render()}},
 life:()=>{if(S.lives<5&&G.mode!=='zen'&&pay(100)){S.lives++;put();render()}},
 rev:()=>{if(!G.busy&&pay(100))solve(G.list,G.n).slice(0,5).forEach((id,i)=>{const a=G.list.find(a=>a.id===id);$('svg').insertAdjacentHTML('beforeend',`<text x="${a.x+.5}" y="${a.y+.65}" font-size=".5" font-weight="900" text-anchor="middle" stroke="#000" stroke-width=".08" paint-order="stroke" fill="#ff0" pointer-events="none">${i+1}</text>`)})}});
-if(B)badges();$('svg').onclick=e=>{const g=e.target.closest('.a');if(g)tap(+g.dataset.id,g)}}
+if(B||G.mode==='lock')badges();$('svg').onclick=e=>{const g=e.target.closest('.a');if(g)tap(+g.dataset.id,g)}}
 function pay(c){if(S.coins<c){modal('Koin belum cukup','<p>Selesaikan level untuk mendapat koin.</p>',[['Kembali']]);return false}S.coins-=c;put();render();return true}
 function mark(id){$(`[data-id="${id}"]`).classList.add('hint')}
 function tap(id,g){const a=G.list.find(a=>a.id===id);if(!a||G.busy)return;
-if(!isFree(a,G.list,G.n)){beep(130,.25);navigator.vibrate?.(90);g.classList.remove('shake');void g.getBBox();g.classList.add('shake');G.err++;S.errors++;if(isBomb(G.mode)){save();app.querySelector('.row b:last-child').innerHTML=`❌ ${G.err}/3<br>🪙 ${S.coins}`;if(G.err>=3)fail('3 kali salah');return}if(G.mode!=='zen'){if(S.lives>=5)S.lt=Date.now();S.lives--}save();
+if(!canGo(a,G.list,G.n)){beep(130,.25);navigator.vibrate?.(90);g.classList.remove('shake');void g.getBBox();g.classList.add('shake');G.err++;S.errors++;if(isBomb(G.mode)){save();app.querySelector('.row b:last-child').innerHTML=`❌ ${G.err}/3<br>🪙 ${S.coins}`;if(G.err>=3)fail('3 kali salah');return}if(G.mode!=='zen'){if(S.lives>=5)S.lt=Date.now();S.lives--}save();
 if(G.mode!=='zen'&&S.lives<1){noLife(render)}else if(G.mode!=='zen')app.querySelector('.row b:last-child').innerHTML=`❤️ ${S.lives}<br>🪙 ${S.coins}`;return}
 G.list=G.list.filter(b=>b!==a);G.hist.push(a);S.arrows++;save();beep(660,.15);navigator.vibrate?.(20);
 g.style.pointerEvents='none';g.querySelector('.bm')?.remove();if(a.p)slither(a,g,G.n);else g.style.transform=`translate(${DIR[a.d][0]*(G.n+3)}px,${DIR[a.d][1]*(G.n+3)}px)`;$('#info').textContent=info();$('progress').value=G.total-G.list.length;
+if(G.mode==='lock'){app.querySelectorAll('.bm').forEach(e=>e.remove());badges()}
 if(isBomb(G.mode)){app.querySelectorAll('.bm').forEach(e=>e.remove());badges();if(G.list.some(b=>b.due&&b.due<=G.hist.length)){const cur=G;cur.busy=1;S.save=null;put();setTimeout(()=>G===cur&&fail('💥 Bom meledak'),650);return}}
 if(!G.list.length){G.busy=1;clearInterval(timer);setTimeout(win,650)}}
 function win(){if(!G)return;const g=G,stars=g.err===0?3:g.err<3?2:1;let coins=20+(g.err?0:15);
 if(g.mode==='daily'&&S.daily!==String(g.lv)){coins+=100;S.streak=S.daily===day(-1)?S.streak+1:1;S.daily=String(g.lv)}
 if(isBomb(g.mode)){coins+=g.lv<S[g.mode]?-15:20;S[g.mode]=Math.max(S[g.mode],g.lv+1)}
+if(g.mode==='lock'){coins+=g.lv<S.lock?-15:30;S.lock=Math.max(S.lock,g.lv+1)}
 if(g.mode==='snake'){coins+=g.lv<S.snake?-15:10;S.snake=Math.max(S.snake,g.lv+1)}
 if(g.mode==='classic'||g.mode==='time'){if(S.done[g.lv])coins=5;S.done[g.lv]=Math.max(stars,S.done[g.lv]||0);if(g.lv===S.level)S.level++}
 S.coins+=coins;S.save=null;put();[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.25),i*110));
 for(let i=0;i<40;i++){const p=document.createElement('i');p.className='c';p.style.cssText=`left:${Math.random()*100}%;top:-20px;background:${COL[i%4]};animation-delay:${Math.random()*.5}s`;document.body.append(p);setTimeout(()=>p.remove(),2300)}
 cheer();modal('LEVEL COMPLETED',`<h3>${greet()}</h3><h1>${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</h1><p>+${coins} koin<br>Waktu ${g.t} detik<br>Kesalahan ${g.err}${g.mode==='daily'?'<br>Streak '+S.streak+' hari':''}</p>`,[...(g.mode==='daily'?[]:[['Level berikutnya',()=>start(g.mode,g.lv+1)]]),['Beranda',home]])}
 function pause(){modal('Jeda','',[['Lanjutkan'],['Ulangi',()=>start(G.mode,G.lv)],[`Suara: ${S.sound?'nyala':'mati'}`,()=>{S.sound^=1;put();pause()}],['Beranda',home]])}
-const VER='1.4.0',WA='6285604987866',GF='kirana-save.json';
+const VER='1.5.0',WA='6285604987866',GF='kirana-save.json';
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
