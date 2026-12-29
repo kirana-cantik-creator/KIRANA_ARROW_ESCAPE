@@ -1,0 +1,101 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>Kirana Arrow Escape</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#d93c9b">
+<style>
+:root{--bg:#ffe0f2;--bg2:#d9b8ff;--pn:#fff;--ac:#e0429f;--ac2:#7b2cbf;--tx:#4a1560;--h:0deg}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;overflow:hidden}
+body{font-family:"Baloo 2",ui-rounded,"Nunito",system-ui,sans-serif;background:linear-gradient(var(--bg),var(--bg2));color:var(--tx)}
+#app{height:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));overflow-y:auto;text-align:center}
+button{font-family:inherit;font-weight:700;font-size:16px;border:0;border-radius:18px;padding:12px;background:var(--ac);color:#fff;box-shadow:0 5px 0 var(--ac2);min-height:48px}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ac2)}
+h1{font-size:44px;line-height:.95;color:var(--ac);text-shadow:0 4px 0 var(--ac2)}
+.logo{width:150px;border-radius:34px;margin:auto;box-shadow:0 10px 24px #0004}
+.row{display:flex;gap:8px;justify-content:space-between;align-items:center}.row>*{flex:1}
+.card{background:var(--pn);border-radius:22px;padding:12px;box-shadow:0 6px 18px #0002}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#board{flex:1;min-height:260px;display:flex;align-items:center}
+svg{width:100%;max-height:100%;background:var(--pn);border-radius:22px;touch-action:manipulation;overflow:hidden}
+.a{cursor:pointer;transition:transform .35s ease-in}.a path,.a rect{filter:hue-rotate(var(--h))}
+.shake{animation:s .3s}.hint{animation:p .6s infinite alternate}
+@keyframes s{33%{translate:.12px}66%{translate:-.12px}}@keyframes p{to{opacity:.35}}
+.tools button{font-size:13px;padding:8px 2px}
+progress{width:100%;height:10px;accent-color:var(--ac)}
+#ov{position:fixed;inset:0;background:#2a0a3acc;display:none;place-items:center;padding:24px;z-index:3}
+#ov .card{width:100%;max-width:360px;display:grid;gap:12px}
+.c{position:fixed;width:10px;height:14px;z-index:4;pointer-events:none;animation:f 1.6s forwards}
+@keyframes f{to{transform:translateY(100vh) rotate(700deg)}}
+@media(prefers-reduced-motion:reduce){.c{display:none}}
+</style></head><body><div id="app"></div><div id="ov"></div>
+<script>
+//E
+const DIR=[[0,-1],[1,0],[0,1],[-1,0]];
+function rng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+const cells=a=>Array.from({length:a.l},(_,i)=>[a.x-DIR[a.d][0]*i,a.y-DIR[a.d][1]*i]);
+// Seluruh jalur dari kepala panah ke tepi harus kosong
+function isFree(a,list,n){const used=new Set(list.filter(b=>b.id!==a.id).flatMap(b=>cells(b).map(String)));
+for(let x=a.x+DIR[a.d][0],y=a.y+DIR[a.d][1];x>=0&&y>=0&&x<n&&y<n;x+=DIR[a.d][0],y+=DIR[a.d][1])if(used.has(x+','+y))return false;return true}
+// Reverse construction: tiap panah baru harus bebas terhadap panah sebelumnya
+function generate(n,seed){const r=rng(seed),list=[],used=new Set;
+for(let t=0;t<n*n*30;t++){const a={id:list.length+1,x:r()*n|0,y:r()*n|0,d:r()*4|0,l:1+(r()*r()*3|0)};
+const c=cells(a);if(c.some(([x,y])=>x<0||y<0||x>=n||y>=n||used.has(x+','+y)))continue;
+if(!isFree(a,list,n))continue;list.push(a);c.forEach(p=>used.add(String(p)))}return list}
+function solve(list,n){let rest=[...list],order=[];while(rest.length){const a=rest.find(a=>isFree(a,rest,n));if(!a)return null;order.push(a.id);rest=rest.filter(b=>b!==a)}return order}
+const DIFF=[[20,'Tutorial',4],[100,'Beginner',5],[300,'Easy',6],[700,'Normal',7],[1500,'Hard',8],[3000,'Expert',9],[1e9,'Master',10]];
+const diff=l=>DIFF.find(d=>l<=d[0]);
+//\E
+const THEMES=[['Pink Pastel','#ffe0f2','#d9b8ff','#fff','#e0429f','#7b2cbf','#4a1560',0],['Purple Galaxy','#2b1055','#6a2c91','#f1e8ff','#9d4edd','#4b1578','#2b1055',25],['Dark Neon','#08081a','#1b1040','#17172e','#d1009a','#00a6b5','#eaffff',150],['Ocean Blue','#d5f3ff','#7cc6f5','#fff','#1683d8','#0b4f8a','#08365c',190],['Forest Green','#e3f7dc','#94cf8c','#fbfff8','#2f9a50','#17602f','#14421f',90],['Candy','#fff1b8','#ffb3d1','#fff','#ff5c8a','#c2255c','#641c3a',320],['Rainbow','#ffd1d1','#c5d8ff','#fff','#8a4fff','#e0429f','#31155c',60],['Gold Luxury','#2a1f0a','#6b5014','#fff6d8','#b8860b','#6e4f00','#3d2c00',40],['Minimal White','#fff','#eef0f4','#fff','#4b5366','#252a36','#252a36',0]];
+const COL=['#35b83a','#1f8fe8','#9a3fe0','#f28a18'];
+const KEY='kirana1',DEF={level:1,coins:250,lives:5,lt:0,theme:0,sound:1,music:0,done:{},arrows:0,errors:0,daily:'',streak:0,save:null};
+let S;try{const o=JSON.parse(localStorage.getItem(KEY));S={...DEF,...o};for(const k of['level','coins','lives'])if(!Number.isFinite(S[k]))S[k]=DEF[k]}catch(e){S={...DEF}}
+let G=null,timer=null,AC;const $=q=>document.querySelector(q),app=$('#app'),ov=$('#ov');
+const put=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const day=(o=0)=>{const d=new Date(Date.now()+o*864e5);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()+''};
+function beep(f,d=.1,v=.12){if(!S.sound)return;try{AC=AC||new AudioContext;AC.resume();const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+let note=0;setInterval(()=>{if(S.music&&!document.hidden)beep([262,330,392,440,392,330][note++%6],.5,.04)},600);
+function theme(){const t=THEMES[S.theme]||THEMES[0];['bg','bg2','pn','ac','ac2','tx'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,t[i+1]));document.documentElement.style.setProperty('--h',t[7]+'deg')}
+function regen(){const now=Date.now();if(S.lives>=5){S.lt=now;return}const k=Math.floor((now-S.lt)/6e5);if(k>0){S.lives=Math.min(5,S.lives+k);S.lt+=k*6e5}}
+function modal(title,body,btns){ov.innerHTML=`<div class="card"><h2>${title}</h2>${body}</div>`;btns.forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{ov.style.display='none';f&&f()};ov.firstChild.append(b)});ov.style.display='grid'}
+function screen(html,acts){app.innerHTML=html;app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{beep(520,.05);acts[b.dataset.a](b.dataset.v)})}
+const btn=(a,t,v='')=>`<button data-a="${a}" data-v="${v}">${t}</button>`;
+function home(){clearInterval(timer);G=null;ov.style.display='none';regen();put();const n=Object.keys(S.done).length;
+screen(`<img class="logo" src="assets/icon-512.png" alt=""><h1>KIRANA<br>ARROW ESCAPE</h1><div class="card row"><b>❤️ ${S.lives}/5</b><b>🪙 ${S.coins}</b><b>Level ${S.level}</b></div><progress max="500" value="${n}"></progress><small>${n} level selesai</small>${btn('play','▶ Main')}${S.save?btn('cont','Lanjutkan'):''}<div class="grid">${btn('daily','Tantangan harian')}${btn('modes','Mode game')}${btn('levels','Pilih level',0)}${btn('themes','Tema')}${btn('set','Pengaturan')}${btn('info','Tentang')}</div>`,{play:()=>start('classic',S.level),cont:resume,daily:()=>start('daily',+day()),modes,levels:v=>levels(+v),themes,set:settings,info:()=>modal('Kirana Arrow Escape','<p>Created by KIRANA CANTIK<br>Brain Training • Logic Puzzle • Arrow Escape<br>© 2026 KIRANA CANTIK</p>',[['Tutup']])})}
+const page=(t,h,a)=>screen(`<h2>${t}</h2>${h}${btn('home','Beranda')}`,{home,...a});
+function modes(){page('Mode game',btn('m','Klasik, tanpa batas waktu','classic')+btn('m','Time attack, lawan waktu','time')+btn('m','Zen, tanpa nyawa','zen')+btn('m','Expert, papan sulit','expert'),{m:m=>start(m,m==='expert'?1501+(Math.random()*1500|0):S.level)})}
+function levels(p){let h='<div class="grid" style="grid-template-columns:repeat(5,1fr)">';for(let i=p*30+1;i<=p*30+30;i++)h+=i<=S.level?btn('go',i+(S.done[i]?'★'.repeat(S.done[i]):''),i):`<button disabled style="opacity:.4">${i}</button>`;
+page('Pilih level',h+'</div><div class="row">'+(p?btn('p','Sebelumnya',p-1):'')+(p*30+30<S.level?btn('p','Berikutnya',p+1):'')+'</div>',{go:v=>start('classic',+v),p:v=>levels(+v)})}
+function themes(){page('Tema','<div class="grid">'+THEMES.map((t,i)=>btn('t',(i===S.theme?'✓ ':'')+t[0],i)).join('')+'</div>',{t:v=>{S.theme=+v;put();theme();themes()}})}
+function settings(){const paint=()=>page('Pengaturan',btn('s',`Suara: ${S.sound?'nyala':'mati'}`,'sound')+btn('s',`Musik: ${S.music?'nyala':'mati'}`,'music')+btn('r','Hapus semua progres'),{s:k=>{S[k]=S[k]?0:1;put();paint()},r:()=>modal('Hapus progres?','<p>Level dan koin akan diulang dari awal.</p>',[['Batal'],['Hapus',()=>{S={...DEF,done:{}};put();theme();home()}]])});paint()}
+function start(mode,lv,saved){clearInterval(timer);regen();if(mode!=='zen'&&S.lives<1)return noLife(()=>start(mode,lv,saved));
+const d=mode==='daily'?[0,'Harian',7]:diff(lv),list=saved?saved.list:generate(d[2],lv*7919);
+G=saved||{mode,lv,list,total:list.length,hist:[],err:0,t:0,left:list.length*3};G.n=d[2];G.name=d[1];G.busy=0;render();save();
+timer=setInterval(()=>{if(!G||ov.style.display==='grid'||document.hidden)return;G.t++;if(G.mode==='time'){if(--G.left<=0){clearInterval(timer);S.save=null;put();modal('Waktu habis','',[['Coba lagi',()=>start('time',G.lv)],['Beranda',home]])}else $('#info').textContent=info()}},1000)}
+const resume=()=>start(S.save.mode,S.save.lv,S.save);
+function save(){S.save=G;put()}
+const info=()=>`${G.list.length} panah tersisa${G.mode==='time'?' • '+G.left+' detik':''}`;
+function noLife(then){modal('Nyawa habis','<p>Satu nyawa pulih tiap 10 menit.</p>',[['Beli 1 nyawa (100 koin)',()=>{if(S.coins<100)return noLife(then);S.coins-=100;S.lives=1;S.lt=Date.now();put();then()}],['Main mode Zen',()=>start('zen',S.level)],['Beranda',home]])}
+function arrow(a){const c=cells(a),xs=c.map(p=>p[0]),ys=c.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys),[dx,dy]=DIR[a.d],hx=a.x+.5,hy=a.y+.5,tx=c[a.l-1][0]+.5,ty=c[a.l-1][1]+.5;
+return`<g class="a" data-id="${a.id}"><rect x="${x+.05}" y="${y+.05}" width="${Math.max(...xs)-x+.9}" height="${Math.max(...ys)-y+.9}" rx=".2" fill="${COL[a.d]}"/><path d="M${tx-dx*.22} ${ty-dy*.22}L${hx} ${hy}" stroke="#fff" stroke-width=".18" stroke-linecap="round"/><path d="M${hx+dx*.34} ${hy+dy*.34}L${hx-dy*.27} ${hy+dx*.27}L${hx+dy*.27} ${hy-dx*.27}Z" fill="#fff"/></g>`}
+function render(){const z=G.mode==='zen';screen(`<div class="row">${btn('pause','⏸')}<b style="flex:2">${G.mode==='daily'?'Tantangan harian':'Level '+G.lv}<br><small>${G.name}</small></b><b>❤️ ${z?'∞':S.lives}<br>🪙 ${S.coins}</b></div><div class="card"><b id="info">${info()}</b><progress max="${G.total}" value="${G.total-G.list.length}"></progress></div><div id="board"><svg viewBox="0 0 ${G.n} ${G.n}">${G.list.map(arrow).join('')}</svg></div><div class="row tools">${btn('hint','💡 Hint<br>50')}${btn('undo','↶ Undo<br>50')}${btn('shuf','🔀 Acak<br>100')}${btn('life','❤️ Nyawa<br>100')}${btn('rev','👁 Solusi<br>100')}</div>`,{pause,hint:()=>{if(!G.busy&&pay(50))mark(solve(G.list,G.n)[0])},
+undo:()=>{if(!G.busy&&G.hist.length&&pay(50)){G.list.push(G.hist.pop());save();render()}},
+shuf:()=>{if(!G.busy&&pay(100)){G.list=generate(G.n,Date.now()|0);G.total=G.list.length;G.hist=[];save();render()}},
+life:()=>{if(S.lives<5&&G.mode!=='zen'&&pay(100)){S.lives++;put();render()}},
+rev:()=>{if(!G.busy&&pay(100))solve(G.list,G.n).slice(0,5).forEach((id,i)=>{const a=G.list.find(a=>a.id===id);$('svg').insertAdjacentHTML('beforeend',`<text x="${a.x+.5}" y="${a.y+.65}" font-size=".5" font-weight="900" text-anchor="middle" stroke="#000" stroke-width=".08" paint-order="stroke" fill="#ff0" pointer-events="none">${i+1}</text>`)})}});
+$('svg').onclick=e=>{const g=e.target.closest('.a');if(g)tap(+g.dataset.id,g)}}
+function pay(c){if(S.coins<c){modal('Koin belum cukup','<p>Selesaikan level untuk mendapat koin.</p>',[['Kembali']]);return false}S.coins-=c;put();render();return true}
+function mark(id){$(`[data-id="${id}"]`).classList.add('hint')}
+function tap(id,g){const a=G.list.find(a=>a.id===id);if(!a||G.busy)return;
+if(!isFree(a,G.list,G.n)){beep(130,.25);navigator.vibrate?.(90);g.classList.remove('shake');void g.getBBox();g.classList.add('shake');G.err++;S.errors++;if(G.mode!=='zen'){if(S.lives>=5)S.lt=Date.now();S.lives--}save();
+if(G.mode!=='zen'&&S.lives<1){noLife(render)}else if(G.mode!=='zen')app.querySelector('.row b:last-child').innerHTML=`❤️ ${S.lives}<br>🪙 ${S.coins}`;return}
+G.list=G.list.filter(b=>b!==a);G.hist.push(a);S.arrows++;save();beep(660,.15);navigator.vibrate?.(20);
+g.style.pointerEvents='none';g.style.transform=`translate(${DIR[a.d][0]*(G.n+3)}px,${DIR[a.d][1]*(G.n+3)}px)`;$('#info').textContent=info();$('progress').value=G.total-G.list.length;
+if(!G.list.length){G.busy=1;clearInterval(timer);setTimeout(win,400)}}
+function win(){if(!G)return;const g=G,stars=g.err===0?3:g.err<3?2:1;let coins=20+(g.err?0:15);
+if(g.mode==='daily'&&S.daily!==String(g.lv)){coins+=100;S.streak=S.daily===day(-1)?S.streak+1:1;S.daily=String(g.lv)}
+if(g.mode==='classic'||g.mode==='time'){if(S.done[g.lv])coins=5;S.done[g.lv]=Math.max(stars,S.done[g.lv]||0);if(g.lv===S.level)S.level++}
+S.coins+=coins;S.save=null;put();[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.25),i*110));
+for(let i=0;i<40;i++){const p=document.createElement('i');p.className='c';p.style.cssText=`left:${Math.random()*100}%;top:-20px;background:${COL[i%4]};animation-delay:${Math.random()*.5}s`;document.body.append(p);setTimeout(()=>p.remove(),2300)}
+modal('LEVEL COMPLETED',`<h1>${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</h1><p>+${coins} koin<br>Waktu ${g.t} detik<br>Kesalahan ${g.err}${g.mode==='daily'?'<br>Streak '+S.streak+' hari':''}</p>`,[...(g.mode==='daily'?[]:[['Level berikutnya',()=>start(g.mode,g.lv+1)]]),['Beranda',home]])}
+function pause(){modal('Jeda','',[['Lanjutkan'],['Ulangi',()=>start(G.mode,G.lv)],[`Suara: ${S.sound?'nyala':'mati'}`,()=>{S.sound^=1;put();pause()}],['Beranda',home]])}
+history.pushState(0,'');onpopstate=()=>{history.pushState(0,'');G?pause():home()};
+onerror=m=>{console.error(m)};
+theme();home();if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('service-worker.js');
+</script></body></html>
