@@ -1,0 +1,50 @@
+name: Ekstrak ZIP ke root
+
+on:
+  push:
+    paths: ['*.zip']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: extract-zip
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ekstrak, hapus ZIP, lalu commit
+        run: |
+          shopt -s nullglob dotglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then echo "Tidak ada ZIP."; exit 0; fi
+          for z in "${zips[@]}"; do
+            tmp=$(mktemp -d)
+            unzip -oq "$z" -d "$tmp"
+            rm -rf "$tmp/__MACOSX" "$tmp/.git" "$tmp/.github"
+            # Jika ZIP hanya berisi satu folder, ambil isinya
+            items=("$tmp"/*)
+            src="$tmp"
+            if [ ${#items[@]} -eq 1 ] && [ -d "${items[0]}" ] && [ "$(basename "${items[0]}")" != "assets" ]; then
+              src="${items[0]}"
+              rm -rf "$src/.git" "$src/.github"
+            fi
+            cp -a "$src/." .
+            rm -f -- "$z"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -m "Ekstrak ZIP ke root"
+          git push
+
+      - name: Minta GitHub Pages dibangun ulang
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "Lewati, Pages belum aktif dari branch."
