@@ -21,6 +21,9 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Pasang ImageMagick
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+
       - name: Siapkan proyek Android
         run: |
           mkdir -p app/www
